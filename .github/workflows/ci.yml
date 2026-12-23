@@ -26,6 +26,7 @@ jobs:
       NOETFIELD_RECEIPT_SECRET: ci-receipt-secret-only-for-integration-tests-12345
       NOETFIELD_VERIFIER_SECRET: ci-verifier-secret-only-for-integration-tests-67890
       NOETFIELD_SINA_CONTROL_TOKEN: ci-operator-secret-only-for-integration-tests-43210
+      NOETFIELD_FOUNDER_EXPERIENCE_POLICY_SHA256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -40,6 +41,8 @@ jobs:
           bunx prisma db push --skip-generate
       - name: Deterministic engine regression
         run: node tests/engine-regression.cjs
+      - name: Founder response process-integrity regression
+        run: bun test tests/founder-response-integrity.test.ts
       - name: ESLint
         run: bun run lint
       - name: TypeScript typecheck
