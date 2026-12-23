@@ -13,6 +13,7 @@
    - `NOETFIELD_RECEIPT_SECRET` (unique >= 32 random bytes)
    - `NOETFIELD_VERIFIER_SECRET` (a *different* unique >= 32 random bytes)
    - `NOETFIELD_SINA_CONTROL_TOKEN` (a third unique >= 32 random bytes)
+   - `NOETFIELD_FOUNDER_EXPERIENCE_POLICY_SHA256` (required only to enable the internal Founder response-integrity endpoint; exactly 64 lowercase hex characters for the canonical Founder OS directive file; keep synchronized to its reviewed source revision)
    - `RESEND_API_KEY` and `NOETFIELD_EMAIL_FROM` (verified sending domain)
    - `NOETFIELD_PUBLIC_BASE_URL=https://verify.noetfield.com`
    - `NOETFIELD_FREE_TIER_LIMIT=100`, `NOETFIELD_FREE_TIER_WINDOW_DAYS=30`

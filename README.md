@@ -21,3 +21,10 @@ node tests/e2e-api.mjs  # real PostgreSQL and mock email transport, CI=true
 GitHub Actions runs integration tests against a disposable Postgres service; E2E covers email OTP, two-tenancy, 8-gate verification, receipt isolation, idempotency, free-tier quota and concurrent requests. Details: `download/docs/deploy-to-production.md` and `RELEASE_NOTES.md`.
 
 **Scope:** Deterministic artifact checks and HMAC receipt signatures are not equivalent to an independently audited software supply chain, cryptographic non-repudiation, or a third-party verifier. Upgrade claims only after separate verification infrastructure exists.
+
+
+## Founder response process-integrity endpoint
+
+The internal `POST /api/internal/v1/founder-response/verify` route is separate from the eight artifact-verification gates. It requires the existing Sina operator bearer identity, checks a typed Founder-experience response frame against `FOUNDER_EXPERIENCE_POLICY_SHA256`, verifies the reported private Brain scope and authority boundary, hashes the exact response without persisting its text, signs a process receipt with the already separate `NOETFIELD_VERIFIER_SECRET`, and records that receipt in the existing PostgreSQL AuditLog. The receipt means **process integrity only**; it does not certify the truth, ontology or scientific validity of the experience or hypothesis. No word blacklist is used. The route returns 503 until the policy SHA-256 pin is configured.
+
+Required additional service variable when enabling this endpoint: `NOETFIELD_FOUNDER_EXPERIENCE_POLICY_SHA256` (64 lowercase hex characters computed from the exact canonical Founder OS directive file). Never use an unpinned policy revision. The route does not change G0–G7.
