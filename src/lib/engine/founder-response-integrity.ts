@@ -113,6 +113,7 @@ export function verifyFounderResponseCandidate(
       Buffer.byteLength(input.response_text, 'utf8') > 32768) {
     throw new Error('response text missing or exceeds 32 KiB')
   }
+  const responseText = input.response_text as string
 
   if (!object(input.brain_readback) ||
       !exactKeys(input.brain_readback, [
@@ -160,7 +161,7 @@ export function verifyFounderResponseCandidate(
     ['observation', 'working_hypothesis', 'epistemic_boundary'].every(key => {
       const span = frame.evidence_spans[key as keyof typeof frame.evidence_spans]
       return typeof span === 'string' && span.length >= 8 && span.length <= 600 &&
-        input.response_text.includes(span)
+        responseText.includes(span)
     })
 
   const gates = [
