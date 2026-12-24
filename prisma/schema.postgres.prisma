@@ -1,7 +1,8 @@
-// Noetfield Verification Layer — Prisma schema
-// Production target: Supabase PostgreSQL. Sandbox uses SQLite for local dev.
-// The schema is compatible with both — swap the datasource provider to
-// "postgresql" and set DATABASE_URL to the Supabase connection string.
+// Noetfield Verification Layer — PostgreSQL Prisma schema.
+// Current Founder-integrity runtime uses the canonical Neon project/database
+// selected by Sina Founder OS. DATABASE_URL includes ?schema=verification_layer
+// so this service's models remain isolated from other systems in the shared DB.
+// Local sandbox development may continue to use the SQLite schema separately.
 
 generator client {
   provider = "prisma-client-js"
