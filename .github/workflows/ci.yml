@@ -43,6 +43,8 @@ jobs:
         run: node tests/engine-regression.cjs
       - name: Founder response process-integrity regression
         run: bun test tests/founder-response-integrity.test.ts
+      - name: Founder response dedicated operator auth regression
+        run: bun test tests/founder-response-auth.test.ts
       - name: ESLint
         run: bun run lint
       - name: TypeScript typecheck
