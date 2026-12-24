@@ -1,18 +1,34 @@
-# Verification Platform — Real Railway release checklist (November 2026)
+# Verification Platform — deployment and runtime integration contract
 
-**State:** Hardened source candidate. NOT deployed by the preparation process. Do not attach it to the existing `noetfield-platform/platform-api` service: that is a DIFFERENT app, built from `Noetfield-Systems/Noetfield` monorepo. Do not replace `www.noetfield.com`; deploy a dedicated `verify.noetfield.com` app after validation.
+**State reconciled:** 24 December 2026. The clean source repository and independent process-integrity endpoint are merged to `main`; the previously reserved `verification-layer-api` service and `verify.noetfield.com` domain are existing resources, currently offline until the staged release is commissioned. The older November deployment instructions below are superseded where they conflict with the canonical Founder OS database and Cloudflare-first placement decisions.
 
-## Release blockers before customer-facing access
+**Source:** `Noetfield-Systems/Verification_Layer` · Dockerfile root = `Dockerfile` · application port = 3000 · health endpoint = `GET /api/health`.
 
-1. Commit **clean source only** to a dedicated GitHub repository. Do NOT push the original tarball's `.git` directory: its history includes a committed `.env` and an SQLite database. Treat any keys/secrets from the original archive as exposed, and rotate them. This release archive intentionally excludes both files and Git history.
-2. Use a new Railway service (not the existing Noetfield production services) with this repo connected; Dockerfile root = `Dockerfile`, port 3000.
-3. Provision Railway PostgreSQL with persistent storage and backups. Use the railway-internal `DATABASE_URL` reference, not SQLite. Do not reuse the sample database.
-4. Run the initial schema bootstrap from the build image with the live DB URL **once**: `bunx prisma db push --schema prisma/schema.prisma` (production image has already replaced `schema.prisma` with the PostgreSQL variant). Never add `--accept-data-loss`. For subsequent releases use reviewed SQL migrations, not automatic destructive schema updates.
-5. Set live service variables in Railway; **do not commit them**:
+## Canonical database and data isolation
+
+Use only the existing Founder-selected shared database target:
+- Neon project: `noetfield-platform` (`noisy-hill-82052804`)
+- Database: `noetfield`
+- Branch: `app-v2-database-convergence-staging` (`br-ancient-sky-bfr9i6wf`)
+- Prisma URL parameter: `schema=verification_layer`
+
+The canonical database authority is [Sina Founder OS](https://github.com/Noetfield-Systems/sina_founder_os/blob/main/portfolio/CANONICAL-SHARED-DATABASE-AUTHORITY.md). The separate `verification_layer` schema keeps this service's models isolated from existing `app_v2`, `noetfield` and `public` objects. Do not provision or select a Railway PostgreSQL service, create a parallel database, switch to another Neon project/branch, or point Prisma at `public`.
+
+The empty `verification_layer` schema was created idempotently on the exact canonical branch on 24 December 2026. The database URL is supplied through the existing `DATABASE_URL` variable; it must remain secret and must include `?schema=verification_layer` (or `&schema=verification_layer` when other query parameters exist).
+
+## Release sequence
+
+1. Use the reserved existing `verification-layer-api` service and `verify.noetfield.com` domain. Do not attach this repository to `platform-api`; that is a different app. Do not replace `www.noetfield.com`.
+2. Connect the service to this repository's `main` branch, Dockerfile root = `Dockerfile`, Bun 1.3 and port 3000. Keep the existing DNS/domain mapping.
+3. The first deployment's pre-deploy command may run the additive-only Prisma bootstrap `bunx prisma db push --skip-generate --schema prisma/schema.postgres.prisma`, with the canonical Neon URL scoped to `verification_layer`. Never add `--accept-data-loss`. After the initial schema is established, clear the one-time pre-deploy bootstrap and use reviewed migrations for subsequent releases.
+4. Keep application data in schema `verification_layer`; the canonical Founder/Company OS schemas remain untouched.
+
+## Required service variables — never commit values
    - `DATABASE_URL` (Railway Postgres URL)
    - `NOETFIELD_RECEIPT_SECRET` (unique >= 32 random bytes)
    - `NOETFIELD_VERIFIER_SECRET` (a *different* unique >= 32 random bytes)
-   - `NOETFIELD_SINA_CONTROL_TOKEN` (a third unique >= 32 random bytes)
+   - `NOETFIELD_SINA_CONTROL_TOKEN` (general Sina operator token; unique >= 32 random bytes)
+   - `NOETFIELD_FOUNDER_RESPONSE_CONTROL_TOKEN` (a separate unique >= 32 random bytes, used only by `/api/internal/v1/founder-response/verify`; do not reuse the general Sina token)
    - `NOETFIELD_FOUNDER_EXPERIENCE_POLICY_SHA256` (required only to enable the internal Founder response-integrity endpoint; exactly 64 lowercase hex characters for the canonical Founder OS directive file; keep synchronized to its reviewed source revision)
    - `RESEND_API_KEY` and `NOETFIELD_EMAIL_FROM` (verified sending domain)
    - `NOETFIELD_PUBLIC_BASE_URL=https://verify.noetfield.com`

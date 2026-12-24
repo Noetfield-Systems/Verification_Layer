@@ -1,15 +1,29 @@
 import { createHmac } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireSinaOperator } from '@/lib/sina-auth'
+import { founderResponseAuthState } from '@/lib/founder-response-auth'
 import { verifyFounderResponseCandidate } from '@/lib/engine/founder-response-integrity'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 export async function POST(req: NextRequest) {
-  const unauthorized = requireSinaOperator(req)
-  if (unauthorized) return unauthorized
+  const authState = founderResponseAuthState(
+    req.headers.get('authorization'),
+    process.env.NOETFIELD_FOUNDER_RESPONSE_CONTROL_TOKEN,
+  )
+  if (authState === 'UNCONFIGURED') {
+    return NextResponse.json(
+      { error: { code: 'founder_response_control_token_missing' } },
+      { status: 503 },
+    )
+  }
+  if (authState === 'UNAUTHORIZED') {
+    return NextResponse.json(
+      { error: { code: 'unauthorized', message: 'Founder response verifier authorization required' } },
+      { status: 401 },
+    )
+  }
 
   const signingSecret = process.env.NOETFIELD_VERIFIER_SECRET
   const expectedPolicySha256 = process.env.NOETFIELD_FOUNDER_EXPERIENCE_POLICY_SHA256
