@@ -26,6 +26,7 @@ jobs:
       NOETFIELD_RECEIPT_SECRET: ci-receipt-secret-only-for-integration-tests-12345
       NOETFIELD_VERIFIER_SECRET: ci-verifier-secret-only-for-integration-tests-67890
       NOETFIELD_SINA_CONTROL_TOKEN: ci-operator-secret-only-for-integration-tests-43210
+      NOETFIELD_FOUNDER_RESPONSE_CONTROL_TOKEN: ci-founder-response-control-only-for-integration-tests-54321
       NOETFIELD_FOUNDER_EXPERIENCE_POLICY_SHA256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     steps:
       - uses: actions/checkout@v4
