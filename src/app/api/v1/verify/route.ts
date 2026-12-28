@@ -13,6 +13,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { runVerification } from '@/lib/engine/verify'
+import { isValidProjectId } from '@/lib/engine/token'
 import {
   costPerVerify,
   ensurePolicyBootstrap,
@@ -86,11 +87,11 @@ export async function POST(req: NextRequest) {
   const projectIdFromMeta = body.metadata?.project_id
   if (projectIdFromMeta !== undefined && typeof projectIdFromMeta !== 'string') return errorResponse(400, 'invalid_project_id', 'project ID must be a string')
   const projectId = projectIdFromMeta || apiKey.projectId
-  if (!projectId) {
+  if (!isValidProjectId(projectId)) {
     return errorResponse(
       400,
       'bad_request',
-      'project_id is required (in metadata.project_id or bound to the API key)',
+      'valid project_id is required (in metadata.project_id or bound to the API key)',
     )
   }
   const project = await db.project.findUnique({ where: { id: projectId } })

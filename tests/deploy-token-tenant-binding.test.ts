@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test'
 import { runVerification, verifyReceiptSignature } from '../src/lib/engine/verify'
-import { verifyDeployToken } from '../src/lib/engine/token'
+import { verifyDeployToken, issueDeployToken } from '../src/lib/engine/token'
 import { POLICY_HASH } from '../src/lib/engine/gates'
 
 // MUSE-09 (issue #10): deploy tokens must be bound to the issuing
@@ -45,4 +45,48 @@ test('receipt signature: exact receipt verifies, tampered receipt fails', () => 
   const tampered = a.receiptJson.replace('tenant-A', 'tenant-B')
   expect(verifyReceiptSignature(secret, tampered, a.receiptSignature)).toBe(false)
   expect(verifyReceiptSignature(secret, a.receiptJson, '00')).toBe(false)
+})
+
+
+test('missing or invalid project identity never issues or validates a token', () => {
+  const a = runVerification({ artifact, artifactType: 'code', source: 'cursor', projectId: 'tenant-A' }, deps)
+  for (const projectId of [undefined, null, '', ' ', 'tenant|other', 'tenant-A\n', {}, 1, 'x'.repeat(129)]) {
+    const value = projectId as unknown as string
+    expect(issueDeployToken(secret, a.artifactHash, issuedAtUnix, value)).toBeNull()
+    expect(verifyDeployToken(secret, a.deployToken!.token, a.artifactHash, issuedAtUnix + 1, value).valid).toBe(false)
+    const denied = runVerification({ artifact, artifactType: 'code', source: 'cursor', projectId: value }, deps)
+    expect(denied.verdict).toBe('fail')
+    expect(denied.deployToken).toBeNull()
+    expect(JSON.parse(denied.receiptJson).project_id).toBeNull()
+  }
+})
+
+test('malformed tokens, artifact identity and expiry are structured rejects, never throws', () => {
+  const a = runVerification({ artifact, artifactType: 'code', source: 'cursor', projectId: 'tenant-A' }, deps)
+  const hex = '0'.repeat(64)
+  for (const token of [null, undefined, {}, 42, [], '', 'x'.repeat(129),
+    `nf_tok_1.9999999999999999.${hex}`, `nf_tok_1.8640000000001.${hex}`,
+    `nf_tok_1.-1.${hex}`, `nf_tok_1.1e10.${hex}`, a.deployToken!.token + '\n']) {
+    const result = verifyDeployToken(secret, token as unknown as string, a.artifactHash, issuedAtUnix, 'tenant-A')
+    expect(result.valid).toBe(false)
+    expect(result.signatureValid).toBe(false)
+  }
+  for (const invalidHash of ['', 'sha256:bad', a.artifactHash + '\n', {}]) {
+    expect(verifyDeployToken(secret, a.deployToken!.token, invalidHash as string, issuedAtUnix, 'tenant-A').valid).toBe(false)
+  }
+  expect(issueDeployToken(secret, a.artifactHash, Number.MAX_SAFE_INTEGER, 'tenant-A')).toBeNull()
+  expect(issueDeployToken(secret, a.artifactHash, 8_640_000_000_000, 'tenant-A')).toBeNull()
+  expect(verifyDeployToken(secret, a.deployToken!.token, a.artifactHash, Number.NaN, 'tenant-A').valid).toBe(false)
+  const expired = verifyDeployToken(secret, a.deployToken!.token, a.artifactHash, a.deployToken!.expiryUnix, 'tenant-A')
+  expect(expired.valid).toBe(false)
+  expect(expired.expired).toBe(true)
+  expect(verifyDeployToken(secret, a.deployToken!.token, a.artifactHash, a.deployToken!.expiryUnix - 1, 'tenant-A').valid).toBe(true)
+})
+
+test('invalid receipt signature types do not throw; valid signature stays exact', () => {
+  const a = runVerification({ artifact, artifactType: 'code', source: 'cursor', projectId: 'tenant-A' }, deps)
+  for (const bad of [null, undefined, {}, 42, '', a.receiptSignature + '\n']) {
+    expect(verifyReceiptSignature(secret, a.receiptJson, bad as unknown as string)).toBe(false)
+  }
+  expect(verifyReceiptSignature(secret, a.receiptJson, a.receiptSignature)).toBe(true)
 })
