@@ -42,6 +42,8 @@ jobs:
           bunx prisma db push --skip-generate
       - name: Deterministic engine regression
         run: node tests/engine-regression.cjs
+      - name: Native receipt interoperability regression (no external services)
+        run: bun test tests/receipt-interoperability.test.ts
       - name: Founder response process-integrity regression
         run: bun test tests/founder-response-integrity.test.ts
       - name: Founder response dedicated operator auth regression
