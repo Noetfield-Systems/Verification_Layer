@@ -7,6 +7,7 @@
  * Pure function. No DB. The caller persists the result.
  */
 
+import { timingSafeEqual } from 'crypto'
 import {
   POLICY_HASH,
   POLICY_VERSION,
@@ -21,7 +22,7 @@ import {
   type VerifyCtx,
 } from './gates'
 import { sha256, canonicalJson, hashArtifact, hmacSha256, type ArtifactBundle } from './hash'
-import { issueDeployToken, type IssuedToken } from './token'
+import { issueDeployToken, isValidProjectId, type IssuedToken } from './token'
 
 export interface VerifyInput {
   artifact: string | ArtifactBundle
@@ -66,10 +67,11 @@ export function runVerification(input: VerifyInput, deps: VerifyDeps): VerifyRes
     typeof input.artifact === 'string'
       ? input.artifact
       : canonicalJson(input.artifact)
+  const projectId = isValidProjectId(input.projectId) ? input.projectId : null
   const ctx: VerifyCtx = {
     artifactType: input.artifactType,
     source: input.source,
-    projectId: input.projectId,
+    projectId: projectId ?? '',
     modelIdentity: input.modelIdentity,
   }
 
@@ -77,7 +79,8 @@ export function runVerification(input: VerifyInput, deps: VerifyDeps): VerifyRes
 
   // Run gates in order. G7 only issues if G0–G6 all pass.
   const gates: GateResult[] = []
-  gates.push(gateG0(ctx))
+  const g0 = gateG0(ctx)
+  gates.push(projectId === null ? { ...g0, passed: false, detail: 'Invalid project identity.' } : g0)
   gates.push(gateG1(artifactStr))
   gates.push(gateG2(artifactStr))
   gates.push(gateG3(artifactStr, ctx))
@@ -87,30 +90,30 @@ export function runVerification(input: VerifyInput, deps: VerifyDeps): VerifyRes
 
   const hardGates = gates // G0–G6
   const allPassed = hardGates.every((g) => g.passed)
-  const verdict: 'pass' | 'fail' = allPassed ? 'pass' : 'fail'
+  // G7 must fail closed if the issuance inputs are malformed. The old valid
+  // verdict hash and wire format remain exactly unchanged.
+  const deployToken = allPassed && projectId !== null
+    ? issueDeployToken(deps.secret, artifactHash, deps.issuedAtUnix, projectId)
+    : null
+  const verdict: 'pass' | 'fail' = deployToken ? 'pass' : 'fail'
 
-  // Deterministic verdict hash. Sorted gate results by index (already sorted),
-  // then concatenated with artifact hash and policy hash.
+  // Deterministic verdict hash. Valid inputs retain the G0–G6 digest;
+  // only a rejected issuance gets a separate failure-domain marker.
   const gateDigest = gates
     .map((g) => `${g.name}=${g.passed ? '1' : '0'}`)
-    .join(',')
+    .join(',') + (allPassed && !deployToken ? ',G7_ISSUANCE_INVALID=0' : '')
   const verdictHash =
     'sha256:' +
-    sha256(`${input.projectId}|${artifactHash}|${gateDigest}|${POLICY_HASH}|v${POLICY_VERSION}`)
-
-  // Deploy token (G7) — only on PASS
-  const deployToken = allPassed
-    ? issueDeployToken(deps.secret, artifactHash, deps.issuedAtUnix)
-    : null
+    sha256(`${projectId ?? ''}|${artifactHash}|${gateDigest}|${POLICY_HASH}|v${POLICY_VERSION}`)
 
   // G7 gate result for the receipt (always present, marks whether a token was issued)
   const g7: GateResult = {
     name: 'G7 Deploy Token',
     index: 7,
-    passed: allPassed,
-    detail: allPassed
+    passed: deployToken !== null,
+    detail: deployToken !== null
       ? `Token issued. TTL=${15 * 60}s. Bound to artifact hash ${artifactHash.slice(0, 24)}….`
-      : 'No token issued — upstream gates failed.',
+      : allPassed ? 'No token issued — invalid issuance inputs.' : 'No token issued — upstream gates failed.',
     evidence: deployToken ? [deployToken.token.slice(0, 24) + '…'] : undefined,
   }
   gates.push(g7)
@@ -123,7 +126,7 @@ export function runVerification(input: VerifyInput, deps: VerifyDeps): VerifyRes
     artifact_hash: artifactHash,
     artifact_type: input.artifactType,
     source: input.source,
-    project_id: input.projectId,
+    project_id: projectId,
     model_identity: input.modelIdentity ?? null,
     policy: {
       version: POLICY_VERSION,
@@ -175,5 +178,8 @@ export function verifyReceiptSignature(
   receiptJson: string,
   signature: string,
 ): boolean {
-  return hmacSha256(secret, receiptJson) === signature
+  if (typeof receiptJson !== 'string' || typeof signature !== 'string' || signature.length !== 64 || !/^[a-f0-9]{64}$/.test(signature)) return false
+  const expected = Buffer.from(hmacSha256(secret, receiptJson))
+  const presented = Buffer.from(signature)
+  return presented.length === expected.length && timingSafeEqual(presented, expected)
 }

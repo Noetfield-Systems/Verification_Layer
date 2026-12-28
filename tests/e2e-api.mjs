@@ -86,6 +86,19 @@ try{
  assert.equal((await call(`/api/v1/receipt/${pass.data.verdict_hash}`,'GET',a.api_key)).status,200);
  const bpass=await call('/api/v1/verify','POST',b.api_key,payload(passArtifact,b));
  assert.equal(bpass.status,201); assert.notEqual(bpass.data.verdict_hash,pass.data.verdict_hash);
+ assert.equal(bpass.data.artifact_hash,pass.data.artifact_hash);
+ assert.notEqual(bpass.data.deploy_token,pass.data.deploy_token);
+ const tokenBody={deploy_token:pass.data.deploy_token,artifact_hash:pass.data.artifact_hash};
+ const ownToken=await call('/api/v1/verify-token','POST',a.api_key,tokenBody);
+ assert.equal(ownToken.status,200); assert.equal(ownToken.data.valid,true);
+ const foreignToken=await call('/api/v1/verify-token','POST',b.api_key,tokenBody);
+ assert.equal(foreignToken.status,200); assert.equal(foreignToken.data.valid,false); assert.equal(foreignToken.data.signature_valid,false);
+ for(const malformed of [null, [], { ...tokenBody,deploy_token:{} }, { ...tokenBody,deploy_token:42 }, {...tokenBody,artifact_hash:{}}]){
+   assert.equal((await call('/api/v1/verify-token','POST',a.api_key,malformed)).status,400);
+ }
+ const hugeExpiry=await call('/api/v1/verify-token','POST',a.api_key,{...tokenBody,deploy_token:'nf_tok_1.9999999999999999.'+'0'.repeat(64)});
+ assert.equal(hugeExpiry.status,200); assert.equal(hugeExpiry.data.valid,false);
+
  const aStats=await call('/api/dashboard','POST',a.api_key,{action:'stats'});
  const bStats=await call('/api/dashboard','POST',b.api_key,{action:'stats'});
  assert.equal(aStats.data.total,2); assert.equal(bStats.data.total,1);
