@@ -10,10 +10,12 @@
  *   - expiryUnix: seconds since epoch when the token expires
  *   - hmacHex: HMAC-SHA256(secret, artifact_hash + "|" + expiryUnix + "|" + version)
  *
- * Bound to artifact_hash: re-computing the HMAC with a different hash fails.
+ * Bound to project_id + artifact_hash: re-computing the HMAC for a
+ * different project or hash fails (cross-tenant replay rejection).
  * 15-minute TTL (configurable in POLICY_CONFIG.tokenTtlSeconds).
  */
 
+import { timingSafeEqual } from 'crypto'
 import { hmacSha256 } from './hash'
 import { POLICY_CONFIG, POLICY_VERSION } from './gates'
 
@@ -29,9 +31,12 @@ export function issueDeployToken(
   secret: string,
   artifactHash: string,
   issuedAtUnix: number,
+  projectId: string,
 ): IssuedToken {
   const expiryUnix = issuedAtUnix + POLICY_CONFIG.tokenTtlSeconds
-  const payload = `${artifactHash}|${expiryUnix}|${POLICY_VERSION}`
+  // Bind to issuing project/tenant too: same artifact verified by two
+  // tenants must not yield a cross-tenant replayable token (MUSE-09).
+  const payload = `${projectId}|${artifactHash}|${expiryUnix}|${POLICY_VERSION}`
   const mac = hmacSha256(secret, payload)
   return {
     token: `${TOKEN_PREFIX}_${POLICY_VERSION}.${expiryUnix}.${mac}`,
@@ -60,6 +65,7 @@ export function verifyDeployToken(
   token: string,
   expectedArtifactHash: string,
   nowUnix: number,
+  expectedProjectId: string,
   verdictHashLookup?: (artifactHash: string) => string | null,
 ): TokenVerification {
   const parts = token.split(/[_.]/)
@@ -101,8 +107,11 @@ export function verifyDeployToken(
       reason: `policy version mismatch: token v${version}, engine v${POLICY_VERSION}`,
     }
   }
-  const expectedMac = hmacSha256(secret, `${expectedArtifactHash}|${expiry}|${version}`)
-  const signatureValid = expectedMac === mac
+  const expectedMac = hmacSha256(secret, `${expectedProjectId}|${expectedArtifactHash}|${expiry}|${version}`)
+  const macBuf = Buffer.from(mac)
+  const expectedBuf = Buffer.from(expectedMac)
+  const signatureValid =
+    macBuf.length === expectedBuf.length && timingSafeEqual(macBuf, expectedBuf)
   const expired = nowUnix > expiry
   const artifactHashMatches = signatureValid // signature already binds hash
   const verdictHash = verdictHashLookup ? verdictHashLookup(expectedArtifactHash) : null

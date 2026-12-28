@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     )
   }
   const nowUnix = Math.floor(Date.now() / 1000)
-  const result = verifyDeployToken(noetfieldSecret(), body.deploy_token, body.artifact_hash, nowUnix, (hash) => {
+  const result = verifyDeployToken(noetfieldSecret(), body.deploy_token, body.artifact_hash, nowUnix, key.projectId, (hash) => {
     // Synchronous lookup helper — we resolve via a cache. For simplicity,
     // we let the caller invoke the receipt endpoint separately if they
     // need the verdict hash; here we do a best-effort lookup.

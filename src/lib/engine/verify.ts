@@ -7,6 +7,7 @@
  * Pure function. No DB. The caller persists the result.
  */
 
+import { timingSafeEqual } from 'crypto'
 import {
   POLICY_HASH,
   POLICY_VERSION,
@@ -100,7 +101,7 @@ export function runVerification(input: VerifyInput, deps: VerifyDeps): VerifyRes
 
   // Deploy token (G7) — only on PASS
   const deployToken = allPassed
-    ? issueDeployToken(deps.secret, artifactHash, deps.issuedAtUnix)
+    ? issueDeployToken(deps.secret, artifactHash, deps.issuedAtUnix, input.projectId)
     : null
 
   // G7 gate result for the receipt (always present, marks whether a token was issued)
@@ -175,5 +176,7 @@ export function verifyReceiptSignature(
   receiptJson: string,
   signature: string,
 ): boolean {
-  return hmacSha256(secret, receiptJson) === signature
+  const expected = Buffer.from(hmacSha256(secret, receiptJson))
+  const presented = Buffer.from(signature)
+  return presented.length === expected.length && timingSafeEqual(presented, expected)
 }
