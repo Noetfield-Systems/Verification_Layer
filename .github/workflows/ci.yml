@@ -44,6 +44,10 @@ jobs:
         run: node tests/engine-regression.cjs
       - name: Deploy token tenant and malformed-input regression
         run: bun test tests/deploy-token-tenant-binding.test.ts
+      - name: Exact native coding WorkPacket review and independent persistent receipt
+        env:
+          NATIVE_CODING_REVIEW_TEST_DB: '1'
+        run: bun test tests/native-coding-review.test.ts
       - name: Founder response process-integrity regression
         run: bun test tests/founder-response-integrity.test.ts
       - name: Founder response dedicated operator auth regression
