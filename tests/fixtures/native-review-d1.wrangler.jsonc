@@ -1,0 +1,13 @@
+{
+  // LOCAL TEST ONLY; no provider credentials or deployment.
+  "name": "verification-layer-native-review-local-fixture",
+  "main": "native-review-d1.worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "d1_databases": [{
+    "binding": "VERIFIER_DB",
+    "database_name": "verification-layer-local-fixture",
+    "database_id": "00000000-0000-4000-8000-000000000001"
+  }]
+}
