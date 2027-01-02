@@ -131,3 +131,22 @@ test('real existing PostgreSQL attestation store serializes exact review receipt
     await Promise.all([one.$disconnect(),two.$disconnect()])
   }
 })
+
+for (const [label, check] of [
+  ['missing run ID', {...source.checks[0], runId: undefined}],
+  ['empty test log', {...source.checks[0], log: '', logDigest: digest('')}],
+  ['blank test log', {...source.checks[0], log: '  ', logDigest: digest('  ')}],
+] as const) {
+  test(`reject incomplete check evidence: ${label}`, async () => {
+    const checks = [check] as IndependentSource['checks']
+    const f = fixture({source: {...source, checks}})
+    await expect(f.service.review(request, identity)).rejects.toThrow('NATIVE_REVIEW_CHECK_MISMATCH')
+    expect(f.writes()).toBe(0)
+  })
+}
+
+test('reject a missing required check in a sparse source array', async () => {
+  const f = fixture({source: {...source, checks: new Array(1)}})
+  await expect(f.service.review(request, identity)).rejects.toThrow('NATIVE_REVIEW_CHECK_MISMATCH')
+  expect(f.writes()).toBe(0)
+})

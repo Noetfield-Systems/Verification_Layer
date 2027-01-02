@@ -118,11 +118,13 @@ function verifySource(r: NativeCodingReviewRequest, g: NativeReviewGrant, source
       source.files.reduce((n,f)=>n+Buffer.byteLength(f.baseText??'')+Buffer.byteLength(f.headText??''),0)>524288 ||
       nativeReviewManifestDigest(source.files)!==r.artifactManifestDigest ||
       !Array.isArray(source.checks) || source.checks.length!==r.requiredChecks.length) throw Error('NATIVE_REVIEW_SOURCE_MISMATCH')
-  const checks=source.checks.map((c,i)=>{
-    if (!c || c.checkId!==r.requiredChecks[i] || !ID.test(c.runId) || c.evaluatorId!==g.verifierId ||
+  const checks=Array.from(r.requiredChecks,(checkId,i)=>{
+    const c=source.checks[i]
+    if (!c || c.checkId!==checkId || typeof c.runId!=='string' || !ID.test(c.runId) || c.evaluatorId!==g.verifierId ||
         c.headSha!==r.headSha || c.evaluatorRepository!==r.evaluatorRepository || c.evaluatorSha!==r.evaluatorSha ||
         !['success','failure'].includes(c.conclusion) || c.attempt!==1 || ![c.passed,c.failed,c.skipped].every(v=>Number.isSafeInteger(v)&&v>=0) ||
-        typeof c.log!=='string' || Buffer.byteLength(c.log)>524288 || c.logDigest!==textDigest(c.log)) throw Error('NATIVE_REVIEW_CHECK_MISMATCH')
+        typeof c.log!=='string' || Buffer.byteLength(c.log)>524288 || !c.log.trim() ||
+        c.logDigest!==textDigest(c.log)) throw Error('NATIVE_REVIEW_CHECK_MISMATCH')
     return { checkId:c.checkId, runId:c.runId, evaluatorId:c.evaluatorId, conclusion:c.conclusion, passed:c.passed, failed:c.failed, skipped:c.skipped,
       logDigest:c.logDigest, accepted:c.conclusion==='success'&&c.passed>0&&c.failed===0&&c.skipped===0 }
   })
