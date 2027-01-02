@@ -44,6 +44,16 @@ jobs:
         run: node tests/engine-regression.cjs
       - name: Deploy token tenant and malformed-input regression
         run: bun test tests/deploy-token-tenant-binding.test.ts
+      - name: Exact native coding WorkPacket review and independent persistent receipt
+        env:
+          NATIVE_CODING_REVIEW_TEST_DB: '1'
+        run: bun test tests/native-coding-review.test.ts
+      - name: Use pinned Node 24 for local Workerd only
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Existing verifier D1 adapter — real isolated Workerd and migrated-anchor restart
+        run: node tests/native-review-d1-local.mjs
       - name: Founder response process-integrity regression
         run: bun test tests/founder-response-integrity.test.ts
       - name: Founder response dedicated operator auth regression
